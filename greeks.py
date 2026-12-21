@@ -84,45 +84,82 @@ def bsm_gamma(S, K, T, r, sigma, option_type="call"):
     return float(gamma) if gamma.ndim == 0 else gamma
 
 
+
 def bsm_theta(S, K, T, r, sigma, option_type):
     """
-    Calculate European option Theta (dPrice / dT, annualised).
-    Negative values indicate time decay as maturity approaches.
-    Divide by 365 (or 252 trading days) for daily theta.
+    Calculate European option Theta (calendar-time decay).
+    Returned per year. Divide by 365 (or 252 trading days)
+    for daily theta.
     """
     S, K, T, r, sigma = _validate_inputs(S, K, T, r, sigma, option_type)
     theta = np.zeros(S.shape, dtype=np.float64)
 
+    # Case 1: Standard BSM (T > 0 and sigma > 0)
     regular = (T > 0) & (sigma > 0)
     if np.any(regular):
         s, k, t, rate, vol = S[regular], K[regular], T[regular], r[regular], sigma[regular]
         d1, d2 = _d1_d2(s, k, t, rate, vol)
+
         first_term = -(s * norm.pdf(d1) * vol) / (2 * np.sqrt(t))
         discounted_k = k * np.exp(-rate * t)
+
         if option_type == "call":
             theta[regular] = first_term - rate * discounted_k * norm.cdf(d2)
         else:
             theta[regular] = first_term + rate * discounted_k * norm.cdf(-d2)
 
+    # Case 2: Zero volatility (T > 0 and sigma == 0)
+    deterministic = (T > 0) & (sigma == 0)
+    if np.any(deterministic):
+        s, k, t, rate = S[deterministic], K[deterministic], T[deterministic], r[deterministic]
+        discounted_k = k * np.exp(-rate * t)
+
+        if option_type == "call":
+            itm = s > discounted_k
+            values = np.where(itm, -rate * discounted_k, 0.0)
+        else:
+            itm = s < discounted_k
+            values = np.where(itm, rate * discounted_k, 0.0)
+
+        theta[deterministic] = values
+
     return float(theta) if theta.ndim == 0 else theta
+
+
 
 
 def bsm_rho(S, K, T, r, sigma, option_type):
     """
     Calculate European option Rho (dPrice / dr).
-    Returned per 1.00 (100 pp) move in r; divide by 100 for per 1 pp move.
+    Returned per 1.00 (100 percentage point) move in r;
+    divide by 100 for sensitivity per 1 percentage point.
     """
     S, K, T, r, sigma = _validate_inputs(S, K, T, r, sigma, option_type)
     rho = np.zeros(S.shape, dtype=np.float64)
 
+    # Case 1: Standard BSM (T > 0 and sigma > 0)
     regular = (T > 0) & (sigma > 0)
     if np.any(regular):
         s, k, t, rate, vol = S[regular], K[regular], T[regular], r[regular], sigma[regular]
         _, d2 = _d1_d2(s, k, t, rate, vol)
         discounted_k = k * np.exp(-rate * t)
+
         if option_type == "call":
             rho[regular] = t * discounted_k * norm.cdf(d2)
         else:
             rho[regular] = -t * discounted_k * norm.cdf(-d2)
+
+    # Case 2: Zero volatility (T > 0 and sigma == 0)
+    deterministic = (T > 0) & (sigma == 0)
+    if np.any(deterministic):
+        s, k, t, rate = S[deterministic], K[deterministic], T[deterministic], r[deterministic]
+        discounted_k = k * np.exp(-rate * t)
+
+        if option_type == "call":
+            values = np.where(s > discounted_k, t * discounted_k, 0.0)
+        else:
+            values = np.where(s < discounted_k, -t * discounted_k, 0.0)
+
+        rho[deterministic] = values
 
     return float(rho) if rho.ndim == 0 else rho
