@@ -1,9 +1,8 @@
 """
-
 What this file does
 -------------------
 1. Builds the stock-price / volatility grid agreed in the team spec.
-2. Feeds the grid into ``bsm_price`` to get two price matrices
+2. Feeds the grid into Member 1's ``bsm_price`` to get two price matrices
    (one for calls, one for puts), each of shape (76, 101).
 3. Draws each matrix as a Plotly heatmap and saves it as an HTML file.
 
@@ -180,6 +179,10 @@ def save_html(fig, path, name, offline=False):
     html = fig.to_html(
         include_plotlyjs=True if offline else "cdn",
         full_html=True,
+        # A fixed id makes the file identical every time it is regenerated.
+        # Plotly otherwise invents a random id, so Git would show the file as
+        # changed after every run even though the chart is the same.
+        div_id=name,
         config={
             "displaylogo": False,
             # The camera icon in the plot toolbar downloads a sharp PNG.

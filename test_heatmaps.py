@@ -1,5 +1,5 @@
 """
-Tests for heatmaps.py .
+Tests for heatmaps.py.
 
 These cover the visualisation side of the team's core test 23
 ("Heatmap orientation: rows and columns match labelled axes") plus the
@@ -174,6 +174,14 @@ def test_save_html(tmp_path, figures, offline):
         assert len(text) > 1_000_000        # plotly.js is embedded
     else:
         assert "cdn.plot.ly" in text
+
+
+@pytest.mark.parametrize("offline", [False, True])
+def test_regenerating_gives_identical_files(tmp_path, figures, offline):
+    """Re-running must not change the files (otherwise Git shows them as modified)."""
+    a = save_html(figures[0], tmp_path / "a.html", "call_heatmap", offline=offline)
+    b = save_html(figures[0], tmp_path / "b.html", "call_heatmap", offline=offline)
+    assert a.read_bytes() == b.read_bytes()
 
 
 def test_main_writes_both_files(tmp_path, capsys):
